@@ -34,12 +34,8 @@ import java.util.Objects;
 @RestController
 public class PluginChannelRestController
 {
-	@ResponseStatus(value = HttpStatus.UNAUTHORIZED)
-	private static class NotAuthorizedException extends RuntimeException
-	{
-	}
 
-	private final RepositoryChannelsService myPluginChannelsService;
+    private final RepositoryChannelsService myPluginChannelsService;
 	private final PluginDeployService myPluginDeployService;
 	private final PluginStatisticsService myPluginStatisticsService;
 	private final ObjectMapper myObjectMapper;
@@ -139,28 +135,6 @@ public class PluginChannelRestController
 			Path targetPath = Objects.requireNonNull(select.targetPath);
 			return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + targetPath.getFileName() + "\"").body(new FileSystemResource(targetPath));
 		}
-	}
-
-	@RequestMapping(value = "/api/repository/platformDeploy", method = RequestMethod.POST)
-	public PluginNode platformDeploy(@RequestParam("channel") PluginChannel channel,
-									 @RequestParam("file") MultipartFile file,
-									 @RequestParam(value = "history", required = false) MultipartFile history,
-									 @RequestParam(value = "github", required = false) MultipartFile github,
-									 @RequestParam("platformVersion") int platformVersion,
-									 @AuthenticationPrincipal UserAccount userAccount) throws Exception
-	{
-		if(!hasRole(userAccount, Roles.ROLE_SUPERDEPLOYER))
-		{
-			throw new NotAuthorizedException();
-		}
-
-		RestPluginGithubInfo pluginGithubInfo = null;
-		if(github != null)
-		{
-			pluginGithubInfo = myObjectMapper.readValue(github.getBytes(), RestPluginGithubInfo.class);
-		}
-
-		return myPluginDeployService.deployPlatform(channel, pluginGithubInfo, platformVersion, file, history);
 	}
 
 	@RequestMapping(value = "/api/repository/pluginDeploy", method = RequestMethod.POST)

@@ -3,7 +3,16 @@ package consulo.hub.backend.repository;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import consulo.util.lang.StringUtil;
+import consulo.util.lang.function.ThrowableSupplier;
+import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
+import org.apache.commons.io.IOUtils;
+import org.springframework.lang.NonNull;
+
+import java.io.IOException;
+import java.io.InputStream;
 
 /**
  * @author VISTALL
@@ -11,85 +20,98 @@ import consulo.util.lang.StringUtil;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties
-public class RestPluginHistoryEntry
-{
-	private String pluginVersion;
+public class RestPluginHistoryEntry {
+    @Nullable
+    public static RestPluginHistoryEntry[] processPluginHistory(@NonNull ObjectMapper objectMapper,
+                                                                @Nonnull ThrowableSupplier<InputStream, IOException> historyStreamSupplier) throws IOException {
+        RestPluginHistoryEntry[] historyEntries = null;
+        InputStream historyJsonStream = historyStreamSupplier.get();
+        if (historyJsonStream == null) {
+            return null;
+        }
 
-	private String repoUrl;
+        try {
+            historyEntries = objectMapper.readValue(historyJsonStream, RestPluginHistoryEntry[].class);
+            for (RestPluginHistoryEntry historyEntry : historyEntries) {
+                if (historyEntry == null || historyEntry.isEmpty()) {
+                    throw new IllegalArgumentException("History can't not be empty");
+                }
+            }
 
-	//private String commitUrl;
-	private String commitHash;
-	private String commitMessage;
-	private long commitTimestamp;
-	private String commitAuthor;
+            if (historyEntries.length > 1024) {
+                throw new IllegalArgumentException("Too big history");
+            }
+        }
+        finally {
+            IOUtils.close(historyJsonStream);
+        }
 
-	@JsonIgnore
-	public boolean isEmpty()
-	{
-		if(!StringUtil.isEmptyOrSpaces(commitMessage) && commitTimestamp > 0)
-		{
-			return false;
-		}
-		return true;
-	}
+        return historyEntries;
+    }
 
-	public String getRepoUrl()
-	{
-		return repoUrl;
-	}
+    private String pluginVersion;
 
-	public void setRepoUrl(String repoUrl)
-	{
-		this.repoUrl = repoUrl;
-	}
+    private String repoUrl;
+    //private String commitUrl;
+    private String commitHash;
+    private String commitMessage;
+    private long commitTimestamp;
 
-	public String getCommitHash()
-	{
-		return commitHash;
-	}
+    private String commitAuthor;
 
-	public void setCommitHash(String commitHash)
-	{
-		this.commitHash = commitHash;
-	}
+    @JsonIgnore
+    public boolean isEmpty() {
+        if (!StringUtil.isEmptyOrSpaces(commitMessage) && commitTimestamp > 0) {
+            return false;
+        }
+        return true;
+    }
 
-	public String getCommitMessage()
-	{
-		return commitMessage;
-	}
+    public String getRepoUrl() {
+        return repoUrl;
+    }
 
-	public void setCommitMessage(String commitMessage)
-	{
-		this.commitMessage = commitMessage;
-	}
+    public void setRepoUrl(String repoUrl) {
+        this.repoUrl = repoUrl;
+    }
 
-	public long getCommitTimestamp()
-	{
-		return commitTimestamp;
-	}
+    public String getCommitHash() {
+        return commitHash;
+    }
 
-	public void setCommitTimestamp(long commitTimestamp)
-	{
-		this.commitTimestamp = commitTimestamp;
-	}
+    public void setCommitHash(String commitHash) {
+        this.commitHash = commitHash;
+    }
 
-	public String getCommitAuthor()
-	{
-		return commitAuthor;
-	}
+    public String getCommitMessage() {
+        return commitMessage;
+    }
 
-	public void setCommitAuthor(String commitAuthor)
-	{
-		this.commitAuthor = commitAuthor;
-	}
+    public void setCommitMessage(String commitMessage) {
+        this.commitMessage = commitMessage;
+    }
 
-	public String getPluginVersion()
-	{
-		return pluginVersion;
-	}
+    public long getCommitTimestamp() {
+        return commitTimestamp;
+    }
 
-	public void setPluginVersion(String pluginVersion)
-	{
-		this.pluginVersion = pluginVersion;
-	}
+    public void setCommitTimestamp(long commitTimestamp) {
+        this.commitTimestamp = commitTimestamp;
+    }
+
+    public String getCommitAuthor() {
+        return commitAuthor;
+    }
+
+    public void setCommitAuthor(String commitAuthor) {
+        this.commitAuthor = commitAuthor;
+    }
+
+    public String getPluginVersion() {
+        return pluginVersion;
+    }
+
+    public void setPluginVersion(String pluginVersion) {
+        this.pluginVersion = pluginVersion;
+    }
 }
