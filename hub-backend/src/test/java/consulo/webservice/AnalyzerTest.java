@@ -32,6 +32,7 @@ import java.util.Set;
 public class AnalyzerTest extends Assert {
     private static final String[] DOWNLOAD_PLUGINS =
         {
+            "consulo.markdown",
             "com.intellij.xml",
             "com.intellij.properties",
             "consulo.java",
