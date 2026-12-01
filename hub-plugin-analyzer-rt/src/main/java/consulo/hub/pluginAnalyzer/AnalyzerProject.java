@@ -6,6 +6,7 @@ import consulo.component.impl.internal.BaseComponentManager;
 import consulo.component.internal.ComponentBinding;
 import consulo.component.internal.inject.InjectingContainer;
 import consulo.component.internal.inject.InjectingContainerBuilder;
+import consulo.platform.Platform;
 import consulo.project.Project;
 import consulo.util.concurrent.coroutine.CoroutineContext;
 import consulo.virtualFileSystem.VirtualFile;
@@ -57,6 +58,11 @@ public class AnalyzerProject extends BaseComponentManager implements Project {
     @Override
     public String getBasePath() {
         return null;
+    }
+
+    @Override
+    public Platform getPlatform() {
+        return Platform.current();
     }
 
     @Nullable

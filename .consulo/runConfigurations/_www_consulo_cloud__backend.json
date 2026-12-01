@@ -1,0 +1,24 @@
+{
+  "name": "[www.consulo.cloud] backend",
+  "type": "JavaApplication",
+  "factoryName": "Java Application",
+  "options": {
+    "mainClass": "consulo.cloud.backend.CloudBackendApplication"
+  },
+  "fragments": {
+    "vmParameters": {
+      "value": "-Dspring.profiles.active=dev -Duser.timezone=UTC"
+    },
+    "module": {
+      "name": "www-consulo-cloud-backend"
+    },
+    "coverage.include": {
+      "patterns": [
+        {
+          "enabled": true,
+          "pattern": "consulo.cloud.backend.*"
+        }
+      ]
+    }
+  }
+}

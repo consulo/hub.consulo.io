@@ -1,0 +1,28 @@
+{
+  "name": "[hub.consulo.io] backend",
+  "type": "JavaApplication",
+  "factoryName": "Java Application",
+  "singleton": true,
+  "options": {
+    "mainClass": "consulo.hub.backend.BackendApplication"
+  },
+  "fragments": {
+    "vmParameters": {
+      "value": "-Dspring.profiles.active=dev -Duser.timezone=UTC"
+    },
+    "module": {
+      "name": "hub-backend"
+    },
+    "workingDirectory": {
+      "path": "$PROJECT_DIR$/hub-backend"
+    },
+    "coverage.include": {
+      "patterns": [
+        {
+          "enabled": true,
+          "pattern": "consulo.hub.backend.*"
+        }
+      ]
+    }
+  }
+}

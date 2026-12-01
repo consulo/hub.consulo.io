@@ -1,0 +1,15 @@
+{
+  "name": "vaadin:build-frontend",
+  "type": "MavenRunConfiguration",
+  "factoryName": "Maven",
+  "singleton": true,
+  "options": {
+    "goals": [
+      "vaadin:build-frontend",
+      "-pl",
+      ":hub-frontend"
+    ],
+    "workingDirectory": "$PROJECT_DIR$",
+    "resolveToWorkspace": true
+  }
+}

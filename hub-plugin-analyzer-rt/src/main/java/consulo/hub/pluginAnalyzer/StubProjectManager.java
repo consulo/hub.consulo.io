@@ -11,7 +11,7 @@ import consulo.ui.annotation.RequiredUIAccess;
 import consulo.util.concurrent.AsyncResult;
 import consulo.virtualFileSystem.VirtualFile;
 import jakarta.annotation.Nonnull;
-import jakarta.annotation.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
@@ -81,7 +81,7 @@ public class StubProjectManager implements ProjectManager {
     }
 
     @Override
-    public @Nullable Project createProject(String s, String s1, UIAccess uiAccess) {
+    public @Nullable Project createProject(String s, Path path, UIAccess uiAccess) {
         return null;
     }
 
