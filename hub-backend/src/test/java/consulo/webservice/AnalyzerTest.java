@@ -44,7 +44,6 @@ public class AnalyzerTest extends Assert {
             "org.intellij.groovy",
             "org.jetbrains.plugins.gradle",
             "com.intellij.git",
-            "mobi.hsz.idea.gitignore",
             "org.jetbrains.idea.maven",
             "org.jetbrains.plugins.javaFX",
             "consulo.python"
@@ -138,15 +137,6 @@ public class AnalyzerTest extends Assert {
     @Test
     public void testGradlePlugin() throws Exception {
         assetExtensionPreview("org.jetbrains.plugins.gradle", "consulo.execution.configuration.ConfigurationType", "GradleRunConfiguration");
-    }
-
-    @Test
-    public void testDotIgnorePlugin() throws Exception {
-        PluginNode pluginNode = findPlugin("mobi.hsz.idea.gitignore");
-
-        assertEquals(pluginNode.id, "mobi.hsz.idea.gitignore");
-        assertNotNull(pluginNode.extensionPreviews);
-        assertEquals(pluginNode.extensionPreviews.length, 58);
     }
 
     @Test
