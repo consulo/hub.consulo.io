@@ -15,6 +15,7 @@ public record PlatformNodeDesc(String id, String name, Set<String> oldIds, Strin
 
     static {
         add(new PlatformNodeDesc("consulo.dist.web", "Platform (Web)", Set.of(), "tar.gz"));
+        add(new PlatformNodeDesc("consulo.dist.lsp.server", "Platform (LSP Server)", Set.of(), "tar.gz"));
 
         add(new PlatformNodeDesc("consulo.dist.linux.no.jre", "Platform (Linux, without JRE)", Set.of("consulo-linux-no-jre"), "tar.gz"));
         add(new PlatformNodeDesc("consulo.dist.linux", "Platform (Linux, with JRE x86)", Set.of("consulo-linux"), "tar.gz"));
