@@ -6,6 +6,7 @@ import consulo.localize.LocalizeManager;
 import consulo.localize.LocalizeManagerListener;
 import consulo.localize.LocalizeValue;
 import jakarta.annotation.Nonnull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
 import java.util.Map;
@@ -22,16 +23,31 @@ public class StubLocalizeManager extends LocalizeManager {
         return LocalizeValue.of(s);
     }
 
+    @Override
+    public LocalizeValue fromException(Throwable throwable) {
+        return LocalizeValue.empty();
+    }
+
     @Nonnull
     @Override
     public Map.Entry<Locale, String> getUnformattedText(@Nonnull LocalizeKey localizeKey) {
-        return Map.entry(Locale.US, "");
+        return Map.entry(getLocale(), "");
+    }
+
+    @Override
+    public @Nullable String getUnformattedText(LocalizeKey localizeKey, Locale locale) {
+        return null;
+    }
+
+    @Override
+    public Locale getDefaultLocale() {
+        return Locale.US;
     }
 
     @Nonnull
     @Override
     public Locale parseLocale(@Nonnull String s) {
-        return Locale.ROOT;
+        return getLocale();
     }
 
     @Override
@@ -42,7 +58,13 @@ public class StubLocalizeManager extends LocalizeManager {
     @Nonnull
     @Override
     public Locale getLocale() {
-        return Locale.ROOT;
+        return Locale.US;
+    }
+
+    @Nonnull
+    @Override
+    public Locale getAutoDetectedLocale() {
+        return getLocale();
     }
 
     @Override
@@ -50,9 +72,8 @@ public class StubLocalizeManager extends LocalizeManager {
         return true;
     }
 
-    @Nonnull
     @Override
-    public Set<Locale> getAvaliableLocales() {
+    public Set<Locale> getAvailableLocales() {
         return Set.of();
     }
 
@@ -62,7 +83,7 @@ public class StubLocalizeManager extends LocalizeManager {
     }
 
     @Override
-    public long getModificationCount() {
+    public byte getModificationCount() {
         return 0;
     }
 

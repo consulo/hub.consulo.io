@@ -4,6 +4,8 @@ import consulo.hub.backend.repository.PluginStatisticsService;
 import consulo.hub.backend.repository.RepositoryChannelStore;
 import consulo.hub.backend.repository.RepositoryChannelsService;
 import consulo.hub.shared.repository.FrontPluginNode;
+import consulo.hub.shared.repository.FrontPluginNodeById;
+import consulo.hub.shared.repository.FrontPluginVersionInfo;
 import consulo.hub.shared.repository.PluginChannel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -17,47 +19,66 @@ import java.util.Map;
  * @since 23/05/2023
  */
 @Service
-public class FrontendCacheService
-{
-	private record PluginIdAndVersion(String id, String version)
-	{
-	}
+public class FrontendCacheService {
+    private record PluginIdAndVersion(String id, String version) {
+    }
 
-	private final RepositoryChannelsService myRepositoryChannelsService;
-	private final PluginStatisticsService myPluginStatisticsService;
+    private final RepositoryChannelsService myRepositoryChannelsService;
+    private final PluginStatisticsService myPluginStatisticsService;
 
-	@Autowired
-	public FrontendCacheService(RepositoryChannelsService repositoryChannelsService, PluginStatisticsService pluginStatisticsService)
-	{
-		myRepositoryChannelsService = repositoryChannelsService;
-		myPluginStatisticsService = pluginStatisticsService;
-	}
+    @Autowired
+    public FrontendCacheService(RepositoryChannelsService repositoryChannelsService, PluginStatisticsService pluginStatisticsService) {
+        myRepositoryChannelsService = repositoryChannelsService;
+        myPluginStatisticsService = pluginStatisticsService;
+    }
 
-	public Collection<FrontPluginNode> listPlugins()
-	{
-		Map<PluginIdAndVersion, FrontPluginNode> map = new HashMap<>();
-		for(PluginChannel channel : PluginChannel.values())
-		{
-			RepositoryChannelStore service = myRepositoryChannelsService.getRepositoryByChannel(channel);
+    public Collection<FrontPluginNodeById> listPluginsById() {
+        Map<String, FrontPluginNodeById> map = new HashMap<>();
+        
+        for (PluginChannel channel : PluginChannel.values()) {
+            RepositoryChannelStore service = myRepositoryChannelsService.getRepositoryByChannel(channel);
 
-			service.iteratePluginNodes(pluginNode ->
-			{
-				FrontPluginNode node = map.computeIfAbsent(new PluginIdAndVersion(pluginNode.id, pluginNode.version), pluginIdAndVersion ->
-				{
-					FrontPluginNode frontPluginNode = new FrontPluginNode();
-					frontPluginNode.myPluginNode = pluginNode.clone();
+            service.iteratePluginNodes(pluginNode -> {
+                FrontPluginNodeById nodeById = map.computeIfAbsent(pluginNode.id, s -> {
+                    FrontPluginNodeById node = new FrontPluginNodeById(pluginNode);
+                    node.myDownloads = myPluginStatisticsService.getDownloadStatCountAll(pluginNode.id);
+                    return node;
+                });
 
-					int countAll = myPluginStatisticsService.getDownloadStatCountAll(pluginNode.id);
+                FrontPluginVersionInfo versionInfo =
+                    nodeById.myVersions.computeIfAbsent(pluginNode.version, FrontPluginVersionInfo::new);
 
-					frontPluginNode.myPluginNode.downloads = countAll;
-					frontPluginNode.myPluginNode.downloadsAll = countAll;
-					return frontPluginNode;
-				});
+                versionInfo.myDate = pluginNode.date;
 
-				node.myChannels.add(channel);
-			});
-		}
+                versionInfo.myChannels.add(channel);
+            });
+        }
 
-		return map.values();
-	}
+        return map.values();
+    }
+
+    public Collection<FrontPluginNode> listPlugins() {
+        Map<PluginIdAndVersion, FrontPluginNode> map = new HashMap<>();
+        for (PluginChannel channel : PluginChannel.values()) {
+            RepositoryChannelStore service = myRepositoryChannelsService.getRepositoryByChannel(channel);
+
+            service.iteratePluginNodes(pluginNode -> {
+                FrontPluginNode node = map.computeIfAbsent(new PluginIdAndVersion(pluginNode.id, pluginNode.version), pluginIdAndVersion ->
+                {
+                    FrontPluginNode frontPluginNode = new FrontPluginNode();
+                    frontPluginNode.myPluginNode = pluginNode.clone();
+
+                    int countAll = myPluginStatisticsService.getDownloadStatCountAll(pluginNode.id);
+
+                    frontPluginNode.myPluginNode.downloads = countAll;
+                    frontPluginNode.myPluginNode.downloadsAll = countAll;
+                    return frontPluginNode;
+                });
+
+                node.myChannels.add(channel);
+            });
+        }
+
+        return map.values();
+    }
 }

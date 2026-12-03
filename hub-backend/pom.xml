@@ -30,6 +30,12 @@
 
     <dependencies>
         <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
+            <version>2.20.0</version>
+        </dependency>
+
+        <dependency>
             <groupId>${project.groupId}</groupId>
             <artifactId>hub-shared</artifactId>
             <version>${project.version}</version>
@@ -39,12 +45,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
             <scope>compile</scope>
-            <exclusions>
-                <exclusion>
-                    <artifactId>commons-logging</artifactId>
-                    <groupId>commons-logging</groupId>
-                </exclusion>
-            </exclusions>
         </dependency>
 
         <dependency>
@@ -55,7 +55,6 @@
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-oauth2-authorization-server</artifactId>
-            <version>1.0.2</version>
         </dependency>
 
         <dependency>
@@ -72,7 +71,7 @@
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-lang3</artifactId>
-            <version>3.4</version>
+            <version>3.17.0</version>
         </dependency>
 
         <dependency>
@@ -100,7 +99,7 @@
         <dependency>
             <groupId>org.kohsuke</groupId>
             <artifactId>github-api</artifactId>
-            <version>1.314</version>
+            <version>1.330</version>
         </dependency>
 
         <dependency>
@@ -137,12 +136,6 @@
 
         <dependency>
             <groupId>consulo</groupId>
-            <artifactId>consulo-container-impl</artifactId>
-            <version>${consulo.version}</version>
-        </dependency>
-
-        <dependency>
-            <groupId>consulo</groupId>
             <artifactId>consulo-util-nodep</artifactId>
             <version>${consulo.version}</version>
         </dependency>
@@ -155,7 +148,7 @@
 
         <dependency>
             <groupId>consulo</groupId>
-            <artifactId>consulo-application-impl</artifactId>
+            <artifactId>consulo-component-impl</artifactId>
             <version>${consulo.version}</version>
         </dependency>
 
@@ -167,10 +160,46 @@
 
         <dependency>
             <groupId>consulo</groupId>
-            <artifactId>consulo-util-collection-via-trove</artifactId>
+            <artifactId>consulo-module-creation-api</artifactId>
             <version>${consulo.version}</version>
         </dependency>
 
+        <dependency>
+            <groupId>consulo</groupId>
+            <artifactId>consulo-ide-api</artifactId>
+            <version>${consulo.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>consulo</groupId>
+            <artifactId>consulo-external-system-api</artifactId>
+            <version>${consulo.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>consulo</groupId>
+            <artifactId>consulo-execution-test-api</artifactId>
+            <version>${consulo.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>consulo</groupId>
+            <artifactId>consulo-execution-coverage-api</artifactId>
+            <version>${consulo.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>consulo</groupId>
+            <artifactId>consulo-version-control-system-api</artifactId>
+            <version>${consulo.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>consulo</groupId>
+            <artifactId>consulo-version-control-system-distributed-api</artifactId>
+            <version>${consulo.version}</version>
+        </dependency>
+       
         <dependency>
             <groupId>consulo.internal</groupId>
             <artifactId>trove4j</artifactId>
@@ -262,6 +291,18 @@
             <groupId>consulo</groupId>
             <artifactId>consulo-util-lang</artifactId>
             <version>${consulo.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>commons-logging</groupId>
+            <artifactId>commons-logging</artifactId>
+            <version>1.3.5</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.apache.velocity</groupId>
+            <artifactId>velocity-engine-core</artifactId>
+            <version>2.4.1</version>
         </dependency>
     </dependencies>
 

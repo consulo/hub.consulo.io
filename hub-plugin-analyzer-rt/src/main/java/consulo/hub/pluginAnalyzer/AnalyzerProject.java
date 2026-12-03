@@ -3,14 +3,13 @@ package consulo.hub.pluginAnalyzer;
 import consulo.annotation.component.ComponentScope;
 import consulo.application.Application;
 import consulo.component.impl.internal.BaseComponentManager;
-import consulo.component.impl.internal.ComponentBinding;
+import consulo.component.internal.ComponentBinding;
 import consulo.component.internal.inject.InjectingContainer;
 import consulo.component.internal.inject.InjectingContainerBuilder;
+import consulo.platform.Platform;
 import consulo.project.Project;
-import consulo.ui.UIAccess;
-import consulo.util.concurrent.AsyncResult;
+import consulo.util.concurrent.coroutine.CoroutineContext;
 import consulo.virtualFileSystem.VirtualFile;
-
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 
@@ -18,107 +17,97 @@ import jakarta.annotation.Nullable;
  * @author VISTALL
  * @since 07/05/2023
  */
-public class AnalyzerProject extends BaseComponentManager implements Project
-{
-	public AnalyzerProject(Application application, ComponentBinding componentBinding)
-	{
-		super(application, "AnalyzerProject", ComponentScope.PROJECT, componentBinding, false);
+public class AnalyzerProject extends BaseComponentManager implements Project {
+    public AnalyzerProject(Application application, ComponentBinding componentBinding) {
+        super(application, "AnalyzerProject", ComponentScope.PROJECT, componentBinding, false);
 
-		buildInjectingContainer();
-	}
+        buildInjectingContainer();
+    }
 
-	@Nonnull
-	@Override
-	protected InjectingContainer findRootContainer()
-	{
-		return InjectingContainer.root(getClass().getClassLoader());
-	}
+    @Nonnull
+    @Override
+    protected InjectingContainer findRootContainer() {
+        return InjectingContainer.root(getClass().getClassLoader());
+    }
 
-	@Override
-	protected void bootstrapInjectingContainer(@Nonnull InjectingContainerBuilder builder)
-	{
-		super.bootstrapInjectingContainer(builder);
+    @Override
+    protected void bootstrapInjectingContainer(@Nonnull InjectingContainerBuilder builder) {
+        super.bootstrapInjectingContainer(builder);
 
-		builder.bind(Project.class).to(this);
-	}
+        builder.bind(Project.class).to(this);
+    }
 
-	@Nonnull
-	@Override
-	public Application getApplication()
-	{
-		return (Application) getParent();
-	}
+    @Nonnull
+    @Override
+    public Application getApplication() {
+        return (Application) getParent();
+    }
 
-	@Nonnull
-	@Override
-	public String getName()
-	{
-		return "AnalyzerProject";
-	}
+    @Nonnull
+    @Override
+    public String getName() {
+        return "AnalyzerProject";
+    }
 
-	@Nullable
-	@Override
-	public VirtualFile getBaseDir()
-	{
-		return null;
-	}
+    @Nullable
+    @Override
+    public VirtualFile getBaseDir() {
+        return null;
+    }
 
-	@Override
-	public String getBasePath()
-	{
-		return null;
-	}
+    @Override
+    public String getBasePath() {
+        return null;
+    }
 
-	@Nullable
-	@Override
-	public VirtualFile getProjectFile()
-	{
-		return null;
-	}
+    @Override
+    public Platform getPlatform() {
+        return Platform.current();
+    }
 
-	@Nonnull
-	@Override
-	public String getProjectFilePath()
-	{
-		return null;
-	}
+    @Nullable
+    @Override
+    public VirtualFile getProjectFile() {
+        return null;
+    }
 
-	@Nullable
-	@Override
-	public String getPresentableUrl()
-	{
-		return null;
-	}
+    @Nonnull
+    @Override
+    public String getProjectFilePath() {
+        return null;
+    }
 
-	@Nullable
-	@Override
-	public VirtualFile getWorkspaceFile()
-	{
-		return null;
-	}
+    @Nullable
+    @Override
+    public String getPresentableUrl() {
+        return null;
+    }
 
-	@Nonnull
-	@Override
-	public String getLocationHash()
-	{
-		return null;
-	}
+    @Nullable
+    @Override
+    public VirtualFile getWorkspaceFile() {
+        return null;
+    }
 
-	@Override
-	public void save()
-	{
+    @Nonnull
+    @Override
+    public String getLocationHash() {
+        return null;
+    }
 
-	}
+    @Override
+    public boolean isOpen() {
+        return false;
+    }
 
-	@Override
-	public boolean isOpen()
-	{
-		return false;
-	}
+    @Override
+    public boolean isInitialized() {
+        return true;
+    }
 
-	@Override
-	public boolean isInitialized()
-	{
-		return true;
-	}
+    @Nonnull
+    @Override
+    public CoroutineContext coroutineContext() {
+        throw new UnsupportedOperationException();
+    }
 }

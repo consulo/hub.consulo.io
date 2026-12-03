@@ -10,6 +10,7 @@ import consulo.hub.backend.repository.analyzer.externalProcess.ExternalProcessPl
 import consulo.hub.backend.repository.impl.store.neww.NewRepositoryChannelsService;
 import consulo.hub.shared.repository.PluginChannel;
 import consulo.hub.shared.repository.PluginNode;
+import consulo.webservice.stub.StubGithubReleaseServiceImpl;
 import org.junit.AfterClass;
 import org.junit.Assert;
 import org.junit.BeforeClass;
@@ -31,6 +32,7 @@ import java.util.Set;
 public class AnalyzerTest extends Assert {
     private static final String[] DOWNLOAD_PLUGINS =
         {
+            "consulo.markdown",
             "com.intellij.xml",
             "com.intellij.properties",
             "consulo.java",
@@ -42,9 +44,9 @@ public class AnalyzerTest extends Assert {
             "org.intellij.groovy",
             "org.jetbrains.plugins.gradle",
             "com.intellij.git",
-            "mobi.hsz.idea.gitignore",
             "org.jetbrains.idea.maven",
-            "org.jetbrains.plugins.javaFX"
+            "org.jetbrains.plugins.javaFX",
+            "consulo.python"
         };
 
     private static Path ourTempDir;
@@ -70,8 +72,8 @@ public class AnalyzerTest extends Assert {
 
         pluginAnalyzerService.run(new String[0]);
 
-        PluginDeployService deploy = new PluginDeployService(tempFileService, pluginAnalyzerService, objectMapper, new EmptyPluginHistoryServiceImpl(), ourPluginChannelsService, new
-            EmptyGithubReleaseServiceImpl());
+        PluginDeployService deploy = new PluginDeployService(tempFileService, pluginAnalyzerService, objectMapper, new StubPluginHistoryServiceImpl(), ourPluginChannelsService, new
+            StubGithubReleaseServiceImpl());
 
         ourPluginChannelsService.init();
 
@@ -113,6 +115,7 @@ public class AnalyzerTest extends Assert {
 
     @Test
     public void testJavaPlugin() throws Exception {
+        assetExtensionPreview("consulo.java", "consulo.module.creation.scratch.NewModuleBuilder", "consulo.java.impl.ide.newProjectOrModule.JavaNewModuleBuilder");
         assetExtensionPreview("consulo.java", "consulo.module.content.layer.ModuleExtensionProvider", "java");
         assetExtensionPreview("consulo.java", "consulo.execution.configuration.ConfigurationType", "JavaApplication");
     }
@@ -134,15 +137,6 @@ public class AnalyzerTest extends Assert {
     @Test
     public void testGradlePlugin() throws Exception {
         assetExtensionPreview("org.jetbrains.plugins.gradle", "consulo.execution.configuration.ConfigurationType", "GradleRunConfiguration");
-    }
-
-    @Test
-    public void testDotIgnorePlugin() throws Exception {
-        PluginNode pluginNode = findPlugin("mobi.hsz.idea.gitignore");
-
-        assertEquals(pluginNode.id, "mobi.hsz.idea.gitignore");
-        assertNotNull(pluginNode.extensionPreviews);
-        assertEquals(pluginNode.extensionPreviews.length, 58);
     }
 
     @Test
@@ -180,6 +174,15 @@ public class AnalyzerTest extends Assert {
 
         assertEquals(pluginNode.id, "consulo.unity3d");
         assertNotNull(pluginNode.iconDarkBytes);
+    }
+
+    @Test
+    public void testPyType() throws Exception {
+        PluginNode pluginNode = findPlugin("consulo.python");
+
+        assertEquals(pluginNode.id, "consulo.python");
+        assetExtensionPreview("consulo.python", "consulo.virtualFileSystem.fileType.FileTypeFactory", "*|py");
+
     }
 
     private void assetExtensionPreview(String pluginId, String apiClass, String... requiredValues) throws Exception {

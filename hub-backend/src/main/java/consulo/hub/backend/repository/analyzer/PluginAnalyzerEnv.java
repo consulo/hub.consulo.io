@@ -3,13 +3,11 @@ package consulo.hub.backend.repository.analyzer;
 import com.google.gson.Gson;
 import consulo.annotation.component.ComponentScope;
 import consulo.application.Application;
-import consulo.application.impl.internal.plugin.PluginsLoader;
+import consulo.build.ui.BuildViewManager;
 import consulo.compiler.Compiler;
 import consulo.compiler.artifact.ArtifactType;
 import consulo.component.ComponentManager;
 import consulo.component.impl.internal.BaseComponentManager;
-import consulo.component.store.impl.internal.IComponentStore;
-import consulo.container.impl.ContainerLogger;
 import consulo.container.plugin.PluginDescriptor;
 import consulo.content.base.BinariesOrderRootType;
 import consulo.disposer.Disposer;
@@ -25,12 +23,14 @@ import consulo.fileEditor.FileEditorProvider;
 import consulo.hub.backend.TempFileService;
 import consulo.hub.pluginAnalyzer.Analyzer;
 import consulo.hub.pluginAnalyzer.container.ContainerBoot;
+import consulo.ide.ServiceManager;
 import consulo.language.codeStyle.ProjectCodeStyleSettingsManager;
 import consulo.language.editor.action.CodeInsightActionHandler;
 import consulo.language.editor.ui.TreeClassChooserFactory;
 import consulo.language.file.LanguageFileType;
 import consulo.localize.LocalizeKey;
 import consulo.module.content.layer.ModuleExtensionProvider;
+import consulo.module.creation.scratch.NewModuleBuilder;
 import consulo.module.extension.MutableModuleExtension;
 import consulo.navigation.NavigationItem;
 import consulo.platform.base.icon.PlatformIconGroup;
@@ -40,10 +40,12 @@ import consulo.project.ProjectManager;
 import consulo.project.ui.wm.ToolWindowManager;
 import consulo.task.TaskRepositoryType;
 import consulo.ui.Component;
+import consulo.ui.ex.IconDeferrer;
 import consulo.util.collection.Maps;
 import consulo.util.collection.primitive.ints.IntMaps;
-import consulo.util.collection.trove.impl.TroveCollectionFactory;
+import consulo.util.concurrent.coroutine.CoroutineContextOwner;
 import consulo.util.dataholder.UserDataHolder;
+import consulo.util.io.CharSequenceReader;
 import consulo.util.lang.ObjectUtil;
 import consulo.util.nodep.ArrayUtilRt;
 import consulo.util.xml.serializer.XmlSerializerUtil;
@@ -53,6 +55,7 @@ import consulo.versionControlSystem.distributed.branch.DvcsSyncSettings;
 import consulo.versionControlSystem.log.VcsLogObjectsFactory;
 import consulo.virtualFileSystem.internal.VirtualFileTracker;
 import gnu.trove.TIntIntHashMap;
+import it.unimi.dsi.fastutil.objects.Object2BooleanMap;
 import jakarta.inject.Provider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -77,8 +80,6 @@ public class PluginAnalyzerEnv {
     private void initClasses() {
         // container-api
         myContainerGroup.requireClass(PluginDescriptor.class);
-        // container-impl
-        myContainerGroup.requireClass(ContainerLogger.class);
         // util-nodep
         myContainerGroup.requireClass(ArrayUtilRt.class);
         // boot
@@ -86,8 +87,6 @@ public class PluginAnalyzerEnv {
         // gson - for external runner
         myContainerGroup.requireClass(Gson.class);
 
-        // application-impl
-        myPlatformClassGroup.requireClass(PluginsLoader.class);
         // application-api
         myPlatformClassGroup.requireClass(Application.class);
         // component-api
@@ -102,28 +101,30 @@ public class PluginAnalyzerEnv {
         myPlatformClassGroup.requireClass(Disposer.class);
         // disposer-impl
         myPlatformClassGroup.requireClass(DisposerInternalImpl.class);
-        // trove collection impl
-        myPlatformClassGroup.requireClass(TroveCollectionFactory.class);
-        // data-hoder-api
+        // data-holder-api
         myPlatformClassGroup.requireClass(UserDataHolder.class);
         // ui-api
         myPlatformClassGroup.requireClass(Component.class);
+        // ui-ex-api
+        myPlatformClassGroup.requireClass(IconDeferrer.class);
         // util-collections-primitive
         myPlatformClassGroup.requireClass(IntMaps.class);
         // util-collection
         myPlatformClassGroup.requireClass(Maps.class);
+        // util-io
+        myPlatformClassGroup.requireClass(CharSequenceReader.class);
         // util-lang
         myPlatformClassGroup.requireClass(ObjectUtil.class);
         // trove
         myPlatformClassGroup.requireClass(TIntIntHashMap.class);
+        // fast utl
+        myPlatformClassGroup.requireClass(Object2BooleanMap.class);
         // slf4j
         myPlatformClassGroup.requireClass(Logger.class);
         // annotation
         myPlatformClassGroup.requireClass(ComponentScope.class);
         // jakarta api
         myPlatformClassGroup.requireClass(Provider.class);
-        // component store impl
-        myPlatformClassGroup.requireClass(IComponentStore.class);
         // vfs api
         myPlatformClassGroup.requireClass(VirtualFileTracker.class);
         // application-content-api
@@ -146,6 +147,8 @@ public class PluginAnalyzerEnv {
         myPlatformClassGroup.requireClass(LocalizeKey.class);
         // project api
         myPlatformClassGroup.requireClass(ProjectManager.class);
+        // coroutine util
+        myPlatformClassGroup.requireClass(CoroutineContextOwner.class);
         // language api
         myPlatformClassGroup.requireClass(LanguageFileType.class);
         // language editor api
@@ -184,6 +187,12 @@ public class PluginAnalyzerEnv {
         myPlatformClassGroup.requireClass(VcsLogObjectsFactory.class);
         // language-editor-ui api
         myPlatformClassGroup.requireClass(TreeClassChooserFactory.class);
+        // build-ui-api
+        myPlatformClassGroup.requireClass(BuildViewManager.class);
+        // module-creating-api
+        myPlatformClassGroup.requireClass(NewModuleBuilder.class);
+        // ide-api
+        myPlatformClassGroup.requireClass(ServiceManager.class);
 
         // recorders impl
         myAnalyzerClassGroup.requireClass(ModuleExtensionPreviewRecorder.class);

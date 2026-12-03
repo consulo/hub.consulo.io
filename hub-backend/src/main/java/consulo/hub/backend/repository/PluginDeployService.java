@@ -3,9 +3,9 @@ package consulo.hub.backend.repository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.io.ByteStreams;
 import consulo.application.util.function.CommonProcessors;
-import consulo.container.impl.ContainerLogger;
-import consulo.container.impl.PluginDescriptorImpl;
-import consulo.container.impl.PluginDescriptorLoader;
+import consulo.container.internal.ContainerLogger;
+import consulo.container.internal.plugin.PluginDescriptorImpl;
+import consulo.container.internal.plugin.PluginDescriptorLoader;
 import consulo.container.plugin.PluginId;
 import consulo.container.plugin.PluginPermissionDescriptor;
 import consulo.container.plugin.PluginPermissionType;
@@ -109,11 +109,7 @@ public class PluginDeployService {
     }
 
     @Nonnull
-    public PluginNode deployPlatform(@Nonnull PluginChannel channel,
-                                     @Nullable RestPluginGithubInfo githubInfo,
-                                     int platformVersion,
-                                     @Nonnull MultipartFile platformFile,
-                                     @Nullable MultipartFile history) throws Exception {
+    public PluginNode deployPlatform(@Nonnull PluginChannel channel, @Nullable RestPluginGithubInfo githubInfo, int platformVersion, @Nonnull MultipartFile platformFile, @Nullable MultipartFile history) throws Exception {
         Path deployFile = myTempFileService.createTempFilePath(platformFile.getName(), null);
 
         try (OutputStream outputStream = Files.newOutputStream(deployFile)) {
@@ -126,7 +122,7 @@ public class PluginDeployService {
             throw new IllegalArgumentException("Unknown ID: " + nodeId);
         }
 
-        RestPluginHistoryEntry[] historyEntries = RestPluginHistoryEntry.processPluginHistory(myObjectMapper, () -> history == null ? null : history.getInputStream());
+        RestPluginHistoryEntry[] historyEntries = processPluginHistory(() -> history == null ? null : history.getInputStream());
 
         PluginNode pluginNode = deployPlatform(channel, githubInfo, platformVersion, nodeId, deployFile);
 
@@ -200,7 +196,7 @@ public class PluginDeployService {
             ZipUtil.extract(zipFile, deployUnzip.toFile());
         }
 
-        RestPluginHistoryEntry[] historyEntries = RestPluginHistoryEntry.processPluginHistory(myObjectMapper, historyStreamSupplier);
+        RestPluginHistoryEntry[] historyEntries = processPluginHistory(historyStreamSupplier);
 
         PluginNode pluginNode = loadPlugin(channel, deployUnzip);
 
@@ -224,6 +220,31 @@ public class PluginDeployService {
         myTempFileService.asyncDelete(tempFile);
         myTempFileService.asyncDelete(deployUnzip);
         return pluginNode;
+    }
+
+    @Nullable
+    private RestPluginHistoryEntry[] processPluginHistory(@Nonnull ThrowableSupplier<InputStream, IOException> historyStreamSupplier) throws IOException {
+        RestPluginHistoryEntry[] historyEntries = null;
+        InputStream historyJsonStream = historyStreamSupplier.get();
+        if (historyJsonStream != null) {
+            try {
+                historyEntries = myObjectMapper.readValue(historyJsonStream, RestPluginHistoryEntry[].class);
+                for (RestPluginHistoryEntry historyEntry : historyEntries) {
+                    if (historyEntry == null || historyEntry.isEmpty()) {
+                        throw new IllegalArgumentException("History can't not be empty");
+                    }
+                }
+
+                if (historyEntries.length > 1024) {
+                    throw new IllegalArgumentException("Too big history");
+                }
+            }
+            finally {
+                IOUtils.close(historyJsonStream);
+            }
+        }
+
+        return historyEntries;
     }
 
     private PluginNode loadPlugin(PluginChannel channel, Path deployUnzip) throws Exception {
@@ -252,7 +273,6 @@ public class PluginDeployService {
         }
 
         pluginNode.name = pluginDescriptor.getName();
-        pluginNode.category = pluginDescriptor.getCategory();
         pluginNode.url = pluginDescriptor.getUrl();
         pluginNode.description = pluginDescriptor.getDescription();
         pluginNode.vendor = pluginDescriptor.getVendor();
@@ -261,9 +281,9 @@ public class PluginDeployService {
         pluginNode.experimental = pluginDescriptor.isExperimental();
         byte[] lightIconBytes = pluginDescriptor.getIconBytes(false);
         byte[] darkIconBytes = pluginDescriptor.getIconBytes(true);
-        pluginNode.iconBytes = prepareSVG(lightIconBytes);
+        pluginNode.iconBytes = prepareSVG(pluginDescriptor.getPluginId(), lightIconBytes);
         if (lightIconBytes != darkIconBytes) {
-            pluginNode.iconDarkBytes = prepareSVG(darkIconBytes);
+            pluginNode.iconDarkBytes = prepareSVG(pluginDescriptor.getPluginId(), darkIconBytes);
         }
 
         pluginNode.optionalDependencies = Arrays.stream(pluginDescriptor.getOptionalDependentPluginIds()).sorted().map(PluginId::getIdString).toArray(String[]::new);
@@ -294,7 +314,7 @@ public class PluginDeployService {
         }
 
         pluginNode.dependencies = deps.stream().map(PluginId::getIdString).toArray(String[]::new);
-        pluginNode.incompatibleWiths = Arrays.stream(pluginDescriptor.getIncompatibleWithPlugindIds()).map(PluginId::getIdString).toArray(String[]::new);
+        pluginNode.incompatibleWiths = Arrays.stream(pluginDescriptor.getIncompatibleWithPluginIds()).map(PluginId::getIdString).toArray(String[]::new);
 
         RepositoryChannelStore repositoryChannelStore = myRepositoryChannelsService.getRepositoryByChannel(channel);
 
@@ -344,7 +364,7 @@ public class PluginDeployService {
         return pluginNode;
     }
 
-    private static String prepareSVG(@Nullable byte[] iconBytes) throws Exception {
+    private static String prepareSVG(@Nonnull PluginId pluginId, @Nullable byte[] iconBytes) throws Exception {
         if (iconBytes == null || iconBytes.length == 0) {
             return null;
         }
@@ -368,7 +388,8 @@ public class PluginDeployService {
             return Base64.getEncoder().encodeToString(bytes);
         }
         catch (Throwable e) {
-            throw new IllegalArgumentException("Failed to analyze icon", e);
+            logger.error(pluginId + " failed to rebuild icon");
+            return null;
         }
     }
 

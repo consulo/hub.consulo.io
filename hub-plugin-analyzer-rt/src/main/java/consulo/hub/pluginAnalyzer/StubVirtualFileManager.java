@@ -112,20 +112,20 @@ public class StubVirtualFileManager extends VirtualFileManager {
         return null;
     }
 
-    @Override                             
+    @Override
     public Image getBaseFileIcon(@Nonnull VirtualFile virtualFile) {
-        return null;
+        return Image.empty(Image.DEFAULT_ICON_SIZE);
     }
 
     @Override
     public Image getFileIcon(@Nonnull VirtualFile virtualFile, @Nullable ComponentManager componentManager, @Iconable.IconFlags int i) {
-        return null;
+        return Image.empty(Image.DEFAULT_ICON_SIZE);
     }
 
     @RequiredReadAction
     @Nonnull
     @Override
     public Image getFileIconNoDefer(@Nonnull VirtualFile virtualFile, @Nullable ComponentManager componentManager, @Iconable.IconFlags int i) {
-        return null;
+        return Image.empty(Image.DEFAULT_ICON_SIZE);
     }
 }

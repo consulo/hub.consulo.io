@@ -1,3 +1,4 @@
+
 all:
   text: '<all>'
 database:
@@ -30,8 +31,8 @@ language.extension:
   text: Language Extension
 vcs:
   text: Version Control
-import:
-  text: Import
+project.import:
+  text: Project Import
 run.debugger:
   text: Debugging
 run.coverage:
@@ -48,6 +49,8 @@ cloud:
   text: Cloud
 ide.theme:
   text: IDE Theme
+icon.theme:
+  text: Icon Theme
 ide.extension:
   text: IDE Extension
 script.language:
@@ -66,3 +69,5 @@ serialize.framework:
   text: Serialize Framework
 editor.color.scheme:
   text: Editor Color Scheme
+localization:
+  text: Localization
