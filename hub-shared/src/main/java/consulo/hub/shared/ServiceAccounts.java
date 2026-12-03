@@ -9,5 +9,7 @@ public interface ServiceAccounts {
 
     String HUB = "hub@consulo.io";
 
+    String SIGN_UPLOADER = "signer@consulo.io";
+
     String PLUGINS_APP = "plugins@consulo.app";
 }

@@ -17,6 +17,7 @@ import consulo.hub.backend.github.release.RepoGithubTagBuilder;
 import consulo.hub.backend.util.ZipUtil;
 import consulo.hub.shared.repository.PluginChannel;
 import consulo.hub.shared.repository.PluginNode;
+import consulo.hub.shared.repository.util.PlatformNodeDeployKind;
 import consulo.hub.shared.repository.util.PlatformNodeDesc;
 import consulo.hub.shared.repository.util.RepositoryUtil;
 import consulo.util.io.FileUtil;
@@ -118,11 +119,16 @@ public class PluginDeployService {
 
         // cut extension, can be zip/tar.gz/exe
         String nodeId = RepositoryUtil.extractIdFromFileName(platformFile.getOriginalFilename());
-        if (!RepositoryUtil.isPlatformNode(nodeId)) {
+        PlatformNodeDesc nodeDesc = PlatformNodeDesc.getNode(nodeId);
+        if (nodeDesc == null) {
             throw new IllegalArgumentException("Unknown ID: " + nodeId);
         }
 
-        RestPluginHistoryEntry[] historyEntries = processPluginHistory(() -> history == null ? null : history.getInputStream());
+        if (nodeDesc.deployKind() == PlatformNodeDeployKind.RAW) {
+            throw new IllegalArgumentException("ID can be deployed only by deploy session: " + nodeId);
+        }
+
+        RestPluginHistoryEntry[] historyEntries = RestPluginHistoryEntry.processPluginHistory(myObjectMapper, () -> history == null ? null : history.getInputStream());
 
         PluginNode pluginNode = deployPlatform(channel, githubInfo, platformVersion, nodeId, deployFile);
 
@@ -138,6 +144,22 @@ public class PluginDeployService {
     @Nonnull
     public PluginNode deployPlatform(@Nonnull PluginChannel channel, @Nullable RestPluginGithubInfo githubInfo, int platformVersion, @Nonnull String pluginId, @Nonnull Path deployFilePath) throws Exception {
         return deployPlatformImpl(channel, githubInfo, pluginId, platformVersion, deployFilePath);
+    }
+
+    @Nonnull
+    public PluginNode deployPlatform(@Nonnull PluginChannel channel,
+                                     @Nullable RestPluginGithubInfo githubInfo,
+                                     int platformVersion,
+                                     @Nonnull String pluginId,
+                                     @Nonnull Path deployFilePath,
+                                     @Nullable RestPluginHistoryEntry[] historyEntries) throws Exception {
+        PluginNode pluginNode = deployPlatformImpl(channel, githubInfo, pluginId, platformVersion, deployFilePath);
+
+        if (historyEntries != null) {
+            myPluginHistoryService.insert(historyEntries, pluginNode);
+        }
+
+        return pluginNode;
     }
 
     @Nonnull
@@ -196,7 +218,7 @@ public class PluginDeployService {
             ZipUtil.extract(zipFile, deployUnzip.toFile());
         }
 
-        RestPluginHistoryEntry[] historyEntries = processPluginHistory(historyStreamSupplier);
+        RestPluginHistoryEntry[] historyEntries = RestPluginHistoryEntry.processPluginHistory(myObjectMapper, historyStreamSupplier);
 
         PluginNode pluginNode = loadPlugin(channel, deployUnzip);
 
@@ -220,31 +242,6 @@ public class PluginDeployService {
         myTempFileService.asyncDelete(tempFile);
         myTempFileService.asyncDelete(deployUnzip);
         return pluginNode;
-    }
-
-    @Nullable
-    private RestPluginHistoryEntry[] processPluginHistory(@Nonnull ThrowableSupplier<InputStream, IOException> historyStreamSupplier) throws IOException {
-        RestPluginHistoryEntry[] historyEntries = null;
-        InputStream historyJsonStream = historyStreamSupplier.get();
-        if (historyJsonStream != null) {
-            try {
-                historyEntries = myObjectMapper.readValue(historyJsonStream, RestPluginHistoryEntry[].class);
-                for (RestPluginHistoryEntry historyEntry : historyEntries) {
-                    if (historyEntry == null || historyEntry.isEmpty()) {
-                        throw new IllegalArgumentException("History can't not be empty");
-                    }
-                }
-
-                if (historyEntries.length > 1024) {
-                    throw new IllegalArgumentException("Too big history");
-                }
-            }
-            finally {
-                IOUtils.close(historyJsonStream);
-            }
-        }
-
-        return historyEntries;
     }
 
     private PluginNode loadPlugin(PluginChannel channel, Path deployUnzip) throws Exception {

@@ -11,9 +11,16 @@ import jakarta.annotation.Nonnull;
  * @since 21/05/2023
  */
 public class StubGithubReleaseServiceImpl implements GithubReleaseService {
+    public String lastRepositoryFileContent;
+
     @Nonnull
     @Override
     public GithubRelease createTagAndRelease(String repoUrl, String commitHash, GithubTagBuilder tagBuilder) throws Exception {
         return StubGithubReleaseImpl.INSTANCE;
+    }
+
+    @Override
+    public void updateRepositoryFile(String repoName, String path, String content, String commitMessage) throws Exception {
+        lastRepositoryFileContent = content;
     }
 }

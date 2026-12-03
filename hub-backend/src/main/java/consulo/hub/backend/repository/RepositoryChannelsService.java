@@ -43,6 +43,8 @@ public interface RepositoryChannelsService {
                 return "application/vnd.microsoft.portable-executable";
             case "zip":
                 return "application/zip";
+            case "dmg":
+                return "application/x-apple-diskimage";
         }
         return "application/x-gtar";
     }

@@ -26,6 +26,8 @@ public class UserAccount implements UserDetails {
 
     public static final int ROLE_DEVELOPER = 1 << 4;
 
+    public static final int ROLE_SIGN_UPLOADER = 1 << 5;
+
     @Id
     @GeneratedValue
     @Column
@@ -88,6 +90,10 @@ public class UserAccount implements UserDetails {
 
         if ((rights & ROLE_SUPERDEPLOYER) == ROLE_SUPERDEPLOYER) {
             return List.of(new SimpleGrantedAuthority(Roles.ROLE_SUPERDEPLOYER));
+        }
+
+        if ((rights & ROLE_SIGN_UPLOADER) == ROLE_SIGN_UPLOADER) {
+            return List.of(new SimpleGrantedAuthority(Roles.ROLE_SIGN_UPLOADER));
         }
 
         List<GrantedAuthority> authorities = new ArrayList<>();

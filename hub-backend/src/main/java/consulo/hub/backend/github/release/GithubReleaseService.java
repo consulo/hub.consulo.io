@@ -10,4 +10,6 @@ public interface GithubReleaseService
 {
 	@Nonnull
 	GithubRelease createTagAndRelease(String repoUrl, String commitHash, GithubTagBuilder tagBuilder) throws Exception;
+
+	void updateRepositoryFile(String repoName, String path, String content, String commitMessage) throws Exception;
 }

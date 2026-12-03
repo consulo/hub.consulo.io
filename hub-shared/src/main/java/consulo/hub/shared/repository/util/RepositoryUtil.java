@@ -7,7 +7,7 @@ package consulo.hub.shared.repository.util;
 public class RepositoryUtil {
     public static final String ourStandardWinId = "consulo.dist.windows.no.jre";
     public static final String ourStandardLinuxId = "consulo.dist.linux.no.jre";
-    public static final String ourStandardMacId = "consulo.dist.mac64.no.jre";
+    public static final String ourStandardMacId = "consulo.dist.mac64";
 
     public static String mapFromOldPlatformId(String nodeId) {
         PlatformNodeDesc desc = PlatformNodeDesc.findByOldId(nodeId);

@@ -7,7 +7,10 @@ import consulo.hub.shared.auth.domain.UserAccount;
 import consulo.hub.shared.repository.PluginChannel;
 import consulo.hub.shared.repository.PluginNode;
 import consulo.hub.shared.repository.util.PlatformNodeDesc;
+import consulo.hub.shared.repository.util.RepositoryUtil;
 import jakarta.annotation.Nonnull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.HttpHeaders;
@@ -33,9 +36,7 @@ import java.util.Objects;
  */
 @RestController
 public class PluginChannelRestController {
-    @ResponseStatus(value = HttpStatus.UNAUTHORIZED)
-    private static class NotAuthorizedException extends RuntimeException {
-    }
+    private static final Logger LOG = LoggerFactory.getLogger(PluginChannelRestController.class);
 
     private final RepositoryChannelsService myPluginChannelsService;
     private final PluginDeployService myPluginDeployService;
@@ -133,6 +134,12 @@ public class PluginChannelRestController {
                                      @AuthenticationPrincipal UserAccount userAccount) throws Exception {
         if (!hasRole(userAccount, Roles.ROLE_SUPERDEPLOYER)) {
             throw new NotAuthorizedException();
+        }
+
+        String nodeId = RepositoryUtil.extractIdFromFileName(file.getOriginalFilename());
+        if (PlatformNodeDesc.getNode(nodeId) == null && PlatformNodeDesc.findByOldId(nodeId) != null) {
+            LOG.warn("Skipping deploy of " + nodeId + ", it is replaced by " + PlatformNodeDesc.findByOldId(nodeId).id());
+            return null;
         }
 
         RestPluginGithubInfo pluginGithubInfo = null;

@@ -205,6 +205,8 @@ public class BackendSecurity {
 
             registry.requestMatchers("/api/repository/pluginDeploy").hasAuthority(Roles.ROLE_SUPERDEPLOYER);
 
+            registry.requestMatchers("/api/repository/platform/deploy/session/**").hasAnyAuthority(Roles.ROLE_SUPERDEPLOYER, Roles.ROLE_SIGN_UPLOADER);
+
             // anybody can create errorReports
             registry.requestMatchers("/api/errorReporter/create").permitAll();
             // only auth user can view self reporters

@@ -63,6 +63,39 @@ public class GithubReleaseServiceImpl implements GithubReleaseService, Applicati
 		return new GithubReleaseImpl(Objects.requireNonNull(ghRelease));
 	}
 
+	@Override
+	public void updateRepositoryFile(String repoName, String path, String content, String commitMessage) throws Exception
+	{
+		if(StringUtil.isEmptyOrSpaces(myOAuth2Token))
+		{
+			return;
+		}
+
+		GHRepository repository = gitHub().getRepository(repoName);
+
+		HttpException lastError = null;
+		for(int i = 0; i < 3; i++)
+		{
+			try
+			{
+				GHContent fileContent = repository.getFileContent(path);
+				fileContent.update(content, commitMessage);
+				return;
+			}
+			catch(HttpException e)
+			{
+				if(e.getResponseCode() != 409)
+				{
+					throw e;
+				}
+
+				lastError = e;
+			}
+		}
+
+		throw lastError;
+	}
+
 	private GitHub gitHub() throws IOException
 	{
 		if(gitHub == null)

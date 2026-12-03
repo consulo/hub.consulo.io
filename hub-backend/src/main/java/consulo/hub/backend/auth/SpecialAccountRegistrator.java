@@ -33,6 +33,7 @@ public class SpecialAccountRegistrator {
     public void check() throws IOException {
         registerUserIfNeed(ServiceAccounts.JENKINS_DEPLOY, UserAccount.ROLE_SUPERDEPLOYER);
         registerUserIfNeed(ServiceAccounts.HUB, UserAccount.ROLE_HUB);
+        registerUserIfNeed(ServiceAccounts.SIGN_UPLOADER, UserAccount.ROLE_SIGN_UPLOADER);
     }
 
     private void registerUserIfNeed(String email, int rights) throws IOException {

@@ -9,7 +9,11 @@ import java.util.Set;
  * @author VISTALL
  * @since 22/05/2023
  */
-public record PlatformNodeDesc(String id, String name, Set<String> oldIds, String ext) {
+public record PlatformNodeDesc(String id, String name, Set<String> oldIds, String ext, PlatformNodeDeployKind deployKind, String rawId) {
+    public PlatformNodeDesc(String id, String name, Set<String> oldIds, String ext) {
+        this(id, name, oldIds, ext, PlatformNodeDeployKind.PUBLIC, null);
+    }
+
     private static Map<String, PlatformNodeDesc> ourNodes = new HashMap<>();
     private static Map<String, PlatformNodeDesc> ourOldMapping = new HashMap<>();
 
@@ -24,11 +28,13 @@ public record PlatformNodeDesc(String id, String name, Set<String> oldIds, Strin
         add(new PlatformNodeDesc("consulo.dist.linux.riscv64", "Platform (Linux, with JRE RISCV64)", Set.of(), "tar.gz"));
         add(new PlatformNodeDesc("consulo.dist.linux.loong64", "Platform (Linux, with JRE LOONGARCH64)", Set.of("consulo.dist.linux.loongarch64"), "tar.gz"));
 
-        add(new PlatformNodeDesc("consulo.dist.mac64.no.jre", "Platform (macOS x64, without JRE)", Set.of("consulo-mac-no-jre"), "tar.gz"));
-        add(new PlatformNodeDesc("consulo.dist.mac64", "Platform (macOS x64, with JRE)", Set.of("consulo-mac64"), "tar.gz"));
+        add(new PlatformNodeDesc("consulo.dist.mac64.raw", "Platform (macOS x64, with JRE, unsigned)", Set.of(), "tar.gz", PlatformNodeDeployKind.RAW, null));
+        add(new PlatformNodeDesc("consulo.dist.mac64", "Platform (macOS x64, with JRE)", Set.of("consulo-mac64", "consulo-mac-no-jre", "consulo.dist.mac64.no.jre"), "tar.gz", PlatformNodeDeployKind.SIGNED, "consulo.dist.mac64.raw"));
+        add(new PlatformNodeDesc("consulo.dist.mac64.dmg", "Platform (macOS x64, with JRE, dmg)", Set.of(), "dmg", PlatformNodeDeployKind.SIGNED, "consulo.dist.mac64.raw"));
 
-        add(new PlatformNodeDesc("consulo.dist.macA64.no.jre", "Platform (macOS ARM64, without JRE)", Set.of(), "tar.gz"));
-        add(new PlatformNodeDesc("consulo.dist.macA64", "Platform (macOS ARM64, with JRE)", Set.of(), "tar.gz"));
+        add(new PlatformNodeDesc("consulo.dist.macA64.raw", "Platform (macOS ARM64, with JRE, unsigned)", Set.of(), "tar.gz", PlatformNodeDeployKind.RAW, null));
+        add(new PlatformNodeDesc("consulo.dist.macA64", "Platform (macOS ARM64, with JRE)", Set.of("consulo.dist.macA64.no.jre"), "tar.gz", PlatformNodeDeployKind.SIGNED, "consulo.dist.macA64.raw"));
+        add(new PlatformNodeDesc("consulo.dist.macA64.dmg", "Platform (macOS ARM64, with JRE, dmg)", Set.of(), "dmg", PlatformNodeDeployKind.SIGNED, "consulo.dist.macA64.raw"));
 
         add(new PlatformNodeDesc("consulo.dist.windows.no.jre", "Platform (Windows, without JRE)", Set.of("consulo-win-no-jre"), "tar.gz"));
         add(new PlatformNodeDesc("consulo.dist.windows.no.jre.zip", "Platform (Windows, without JRE, zip archive)", Set.of("consulo-win-no-jre-zip"), "zip"));
@@ -59,6 +65,10 @@ public record PlatformNodeDesc(String id, String name, Set<String> oldIds, Strin
     private static void add(PlatformNodeDesc node) {
         if (ourNodes.put(node.id(), node) != null) {
             throw new IllegalArgumentException("Duplicate " + node.id());
+        }
+
+        if (node.deployKind() == PlatformNodeDeployKind.SIGNED && node.rawId() == null) {
+            throw new IllegalArgumentException("Signed node without raw node " + node.id());
         }
 
         for (String oldId : node.oldIds()) {

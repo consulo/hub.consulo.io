@@ -1,53 +1,64 @@
 package consulo.hub.backend.repository;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import consulo.hub.shared.repository.PluginChannel;
+import consulo.hub.shared.repository.util.PlatformNodeDeployKind;
 import consulo.hub.shared.repository.util.PlatformNodeDesc;
 
-import java.nio.file.Path;
-import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * @author VISTALL
  * @since 2024-11-09
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class PlatformDeploySession {
-    private final UUID myUUID;
-    private final RestPluginGithubInfo myPluginGithubInfo;
-    private final RestPluginHistoryEntry[] myHistoryEntries;
-    private final int myPlatformVersion;
-    private final PluginChannel myChannel;
-    private Path myDir;
+    public UUID uuid;
+    public int platformVersion;
+    public PluginChannel channel;
+    public RestPluginGithubInfo githubInfo;
+    public RestPluginHistoryEntry[] historyEntries;
+    public long startTime;
 
-    private final LocalDateTime myStartTime;
+    public PlatformDeploySessionState state = PlatformDeploySessionState.UPLOADING;
+    public String message;
 
-    private Map<PlatformNodeDesc, Path> myPlatformFiles = new ConcurrentHashMap<>();
+    public Map<String, String> files = new LinkedHashMap<>();
+    public Set<String> published = new LinkedHashSet<>();
 
-    public PlatformDeploySession(UUID uuid,
-                                 RestPluginGithubInfo pluginGithubInfo,
-                                 RestPluginHistoryEntry[] historyEntries,
-                                 int platformVersion,
-                                 PluginChannel channel) {
-        myUUID = uuid;
-        myPluginGithubInfo = pluginGithubInfo;
-        myHistoryEntries = historyEntries;
-        myPlatformVersion = platformVersion;
-        myChannel = channel;
-
-        myStartTime = LocalDateTime.now();
+    @JsonIgnore
+    public Set<String> getRawIds() {
+        Set<String> result = new LinkedHashSet<>();
+        for (String id : files.keySet()) {
+            PlatformNodeDesc node = PlatformNodeDesc.getNode(id);
+            if (node != null && node.deployKind() == PlatformNodeDeployKind.RAW) {
+                result.add(id);
+            }
+        }
+        return result;
     }
 
-    public void platformUploaded(PlatformNodeDesc nodeDesc, Path path) {
-        myPlatformFiles.put(nodeDesc, path);
+    @JsonIgnore
+    public Set<String> getRequiredSignedIds() {
+        Set<String> rawIds = getRawIds();
+        Set<String> result = new LinkedHashSet<>();
+        for (PlatformNodeDesc node : PlatformNodeDesc.values()) {
+            if (node.deployKind() == PlatformNodeDeployKind.SIGNED && rawIds.contains(node.rawId())) {
+                result.add(node.id());
+            }
+        }
+        return result;
     }
 
-    public void setDir(Path dir) {
-        myDir = dir;
-    }
-
-    public Path getDir() {
-        return myDir;
+    @JsonIgnore
+    public Set<String> getMissingSignedIds() {
+        Set<String> result = getRequiredSignedIds();
+        result.removeAll(files.keySet());
+        return result;
     }
 }
