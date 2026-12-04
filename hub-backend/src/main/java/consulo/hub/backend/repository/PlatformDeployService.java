@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import consulo.hub.backend.WorkDirectoryService;
 import consulo.hub.backend.github.release.GithubReleaseService;
 import consulo.hub.shared.repository.PluginChannel;
-import consulo.hub.shared.repository.PluginNode;
 import consulo.hub.shared.repository.util.PlatformNodeDeployKind;
 import consulo.hub.shared.repository.util.PlatformNodeDesc;
 import consulo.hub.shared.repository.util.RepositoryUtil;
@@ -16,6 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.util.function.ThrowingSupplier;
@@ -26,7 +26,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -57,6 +56,7 @@ public class PlatformDeployService {
     private final PluginDeployService myPluginDeployService;
     private final WorkDirectoryService myWorkDirectoryService;
     private final GithubReleaseService myGithubReleaseService;
+    private final TaskExecutor myTaskExecutor;
     private final String mySignRepository;
     private final Duration mySessionTimeToLive;
 
@@ -69,12 +69,14 @@ public class PlatformDeployService {
                                  PluginDeployService pluginDeployService,
                                  WorkDirectoryService workDirectoryService,
                                  GithubReleaseService githubReleaseService,
+                                 TaskExecutor taskExecutor,
                                  @Value("${platform.sign.repository:consulo/distro-signer}") String signRepository,
                                  @Value("${platform.deploy.session.ttl.hours:5}") int sessionTimeToLiveHours) {
         myObjectMapper = objectMapper;
         myPluginDeployService = pluginDeployService;
         myWorkDirectoryService = workDirectoryService;
         myGithubReleaseService = githubReleaseService;
+        myTaskExecutor = taskExecutor;
         mySignRepository = signRepository;
         mySessionTimeToLive = Duration.ofHours(sessionTimeToLiveHours);
     }
@@ -97,6 +99,10 @@ public class PlatformDeployService {
                 try {
                     PlatformDeploySession session = myObjectMapper.readValue(sessionFile.toFile(), PlatformDeploySession.class);
                     mySessions.put(session.uuid, session);
+
+                    if (session.state == PlatformDeploySessionState.PUBLISHING) {
+                        myTaskExecutor.execute(() -> publish(session.uuid));
+                    }
                 }
                 catch (Exception e) {
                     LOG.error("Failed to load platform deploy session " + dir, e);
@@ -112,8 +118,16 @@ public class PlatformDeployService {
                              @Nonnull PluginChannel channel) throws IOException {
         myLock.lock();
         try {
-            if (!mySessions.isEmpty()) {
-                PlatformDeploySession other = mySessions.values().iterator().next();
+            for (PlatformDeploySession other : List.copyOf(mySessions.values())) {
+                if (other.state == PlatformDeploySessionState.PUBLISHED) {
+                    remove(other.uuid);
+                    continue;
+                }
+
+                if (other.platformVersion == platformVersion && other.state == PlatformDeploySessionState.UPLOADING) {
+                    return other.uuid;
+                }
+
                 throw new SessionConflictException("Platform deploy session " + other.uuid + " for build " + other.platformVersion + " is still open");
             }
 
@@ -205,8 +219,10 @@ public class PlatformDeployService {
                 throw new IllegalArgumentException("There no session for: " + uuid);
             }
 
-            if (session.state == PlatformDeploySessionState.SIGNED) {
-                throw new SessionConflictException("Session " + uuid + " is already signed");
+            if (session.state == PlatformDeploySessionState.SIGNED
+                || session.state == PlatformDeploySessionState.PUBLISHING
+                || session.state == PlatformDeploySessionState.PUBLISHED) {
+                throw new SessionConflictException("Session " + uuid + " is already " + session.state);
             }
 
             session.state = PlatformDeploySessionState.FAILED;
@@ -243,45 +259,96 @@ public class PlatformDeployService {
         }
     }
 
-    @Nonnull
-    public List<PluginNode> close(@Nonnull UUID uuid) throws Exception {
+    public void close(@Nonnull UUID uuid) throws IOException {
         myLock.lock();
         try {
             PlatformDeploySession session = getSession(uuid, PlatformDeploySessionState.SIGNED);
 
-            Path sessionDir = getSessionDir(uuid);
-
-            List<PluginNode> nodes = new ArrayList<>();
-            for (Map.Entry<String, String> entry : session.files.entrySet()) {
-                String id = entry.getKey();
-
-                PlatformNodeDesc node = PlatformNodeDesc.getNode(id);
-                if (node == null || node.deployKind() == PlatformNodeDeployKind.RAW || session.published.contains(id)) {
-                    continue;
-                }
-
-                Path file = sessionDir.resolve(entry.getValue());
-
-                nodes.add(myPluginDeployService.deployPlatform(session.channel, session.githubInfo, session.platformVersion, id, file, session.historyEntries));
-
-                session.published.add(id);
-                save(session);
-            }
-
-            remove(uuid);
-
-            return nodes;
+            session.state = PlatformDeploySessionState.PUBLISHING;
+            save(session);
         }
         finally {
             myLock.unlock();
+        }
+
+        myTaskExecutor.execute(() -> publish(uuid));
+    }
+
+    private void publish(UUID uuid) {
+        try {
+            while (true) {
+                PlatformDeploySession session;
+                String id = null;
+                Path file = null;
+
+                myLock.lock();
+                try {
+                    session = getSession(uuid, PlatformDeploySessionState.PUBLISHING);
+
+                    for (Map.Entry<String, String> entry : session.files.entrySet()) {
+                        PlatformNodeDesc node = PlatformNodeDesc.getNode(entry.getKey());
+                        if (node != null && node.deployKind() != PlatformNodeDeployKind.RAW && !session.published.contains(entry.getKey())) {
+                            id = entry.getKey();
+                            file = getSessionDir(uuid).resolve(entry.getValue());
+                            break;
+                        }
+                    }
+
+                    if (id == null) {
+                        session.state = PlatformDeploySessionState.PUBLISHED;
+                        session.files.clear();
+                        deleteFiles(uuid);
+                        save(session);
+                        return;
+                    }
+                }
+                finally {
+                    myLock.unlock();
+                }
+
+                myPluginDeployService.deployPlatform(session.channel, session.githubInfo, session.platformVersion, id, file, session.historyEntries);
+
+                myLock.lock();
+                try {
+                    session.published.add(id);
+                    save(session);
+                }
+                finally {
+                    myLock.unlock();
+                }
+            }
+        }
+        catch (Exception e) {
+            LOG.error("Failed to publish platform deploy session " + uuid, e);
+
+            myLock.lock();
+            try {
+                PlatformDeploySession session = mySessions.get(uuid);
+                if (session != null) {
+                    session.state = PlatformDeploySessionState.FAILED;
+                    session.message = "Publish failed: " + e.getMessage();
+                    save(session);
+                }
+            }
+            catch (IOException ex) {
+                LOG.error("Failed to save platform deploy session " + uuid, ex);
+            }
+            finally {
+                myLock.unlock();
+            }
         }
     }
 
     public void abort(@Nonnull UUID uuid) {
         myLock.lock();
         try {
-            if (!mySessions.containsKey(uuid)) {
+            PlatformDeploySession session = mySessions.get(uuid);
+            if (session == null) {
                 throw new IllegalArgumentException("There no session for: " + uuid);
+            }
+
+            if (session.state == PlatformDeploySessionState.PUBLISHING) {
+                throw new SessionConflictException("Session " + uuid + " is publishing");
             }
 
             remove(uuid);
@@ -297,7 +364,7 @@ public class PlatformDeployService {
         try {
             long now = System.currentTimeMillis();
             for (PlatformDeploySession session : List.copyOf(mySessions.values())) {
-                if (now - session.startTime > mySessionTimeToLive.toMillis()) {
+                if (session.state != PlatformDeploySessionState.PUBLISHING && now - session.startTime > mySessionTimeToLive.toMillis()) {
                     LOG.warn("Dropping expired platform deploy session " + session.uuid + " for build " + session.platformVersion);
 
                     remove(session.uuid);
@@ -398,6 +465,16 @@ public class PlatformDeployService {
         mySessions.remove(uuid);
 
         FileUtil.delete(getSessionDir(uuid).toFile());
+    }
+
+    private void deleteFiles(UUID uuid) throws IOException {
+        try (Stream<Path> stream = Files.list(getSessionDir(uuid))) {
+            for (Path file : stream.toList()) {
+                if (!file.getFileName().toString().equals(SESSION_FILE)) {
+                    FileUtil.delete(file.toFile());
+                }
+            }
+        }
     }
 
     private void save(PlatformDeploySession session) throws IOException {

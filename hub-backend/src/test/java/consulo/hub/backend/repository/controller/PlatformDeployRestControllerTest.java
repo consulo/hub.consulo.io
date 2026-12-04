@@ -36,7 +36,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.Collectors;
 
 /**
  * @author VISTALL
@@ -49,6 +48,7 @@ public class PlatformDeployRestControllerTest extends Assert {
 
     private Path myTempDir;
     private PlatformDeployRestController myController;
+    private NewRepositoryChannelsService myChannelsService;
 
     private UserAccount myJenkins;
     private UserAccount mySigner;
@@ -66,6 +66,7 @@ public class PlatformDeployRestControllerTest extends Assert {
 
         NewRepositoryChannelsService channelsService = new NewRepositoryChannelsService(workDirectoryService, tempFileService, Runnable::run);
         channelsService.init();
+        myChannelsService = channelsService;
 
         ObjectMapper objectMapper = new ObjectMapper();
         StubGithubReleaseServiceImpl githubReleaseService = new StubGithubReleaseServiceImpl();
@@ -74,7 +75,7 @@ public class PlatformDeployRestControllerTest extends Assert {
 
         PluginDeployService pluginDeployService = new PluginDeployService(tempFileService, pluginAnalyzerService, objectMapper, new StubPluginHistoryServiceImpl(), channelsService, githubReleaseService);
 
-        PlatformDeployService platformDeployService = new PlatformDeployService(objectMapper, pluginDeployService, workDirectoryService, githubReleaseService, "consulo/distro-signer", 5);
+        PlatformDeployService platformDeployService = new PlatformDeployService(objectMapper, pluginDeployService, workDirectoryService, githubReleaseService, Runnable::run, "consulo/distro-signer", 5);
         platformDeployService.loadSessions();
 
         myController = new PlatformDeployRestController(objectMapper, platformDeployService);
@@ -115,19 +116,21 @@ public class PlatformDeployRestControllerTest extends Assert {
         });
         signer.start();
 
-        String state = waitSignState(uuid);
+        String state = waitState(uuid, PlatformDeploySessionState.SIGNING);
 
         signer.join();
         assertNull(signerError.get());
 
         assertEquals(PlatformDeploySessionState.SIGNED.name(), state);
 
-        List<PluginNode> nodes = myController.close(uuid, myJenkins);
+        myController.close(uuid, myJenkins);
 
-        Set<String> ids = nodes.stream().map(it -> it.id).collect(Collectors.toSet());
-        assertEquals(Set.of("consulo.dist.linux64", "consulo.dist.mac64", "consulo.dist.mac64.dmg", "consulo.dist.macA64", "consulo.dist.macA64.dmg"), ids);
+        assertEquals(PlatformDeploySessionState.PUBLISHED.name(), waitState(uuid, PlatformDeploySessionState.PUBLISHING));
 
-        assertEquals(HttpStatus.NOT_FOUND, myController.signState(uuid, myJenkins).getStatusCode());
+        for (String id : List.of("consulo.dist.linux64", "consulo.dist.mac64", "consulo.dist.mac64.dmg", "consulo.dist.macA64", "consulo.dist.macA64.dmg")) {
+            PluginNode node = myChannelsService.getRepositoryByChannel(PluginChannel.nightly).select(String.valueOf(BUILD), id, null, true);
+            assertNotNull(id, node);
+        }
     }
 
     @Test
@@ -146,7 +149,7 @@ public class PlatformDeployRestControllerTest extends Assert {
         signer.start();
 
         long start = System.currentTimeMillis();
-        String state = waitSignState(uuid);
+        String state = waitState(uuid, PlatformDeploySessionState.SIGNING);
         signer.join();
 
         assertEquals(PlatformDeploySessionState.FAILED.name(), state);
@@ -196,14 +199,14 @@ public class PlatformDeployRestControllerTest extends Assert {
         return uuid;
     }
 
-    private String waitSignState(UUID uuid) throws InterruptedException {
+    private String waitState(UUID uuid, PlatformDeploySessionState waitingState) throws InterruptedException {
         long start = System.currentTimeMillis();
         while (true) {
             ResponseEntity<Map<String, Object>> response = myController.signState(uuid, myJenkins);
             assertEquals(HttpStatus.OK, response.getStatusCode());
 
             String state = String.valueOf(response.getBody().get("state"));
-            if (!PlatformDeploySessionState.SIGNING.name().equals(state)) {
+            if (!waitingState.name().equals(state)) {
                 return state;
             }
 

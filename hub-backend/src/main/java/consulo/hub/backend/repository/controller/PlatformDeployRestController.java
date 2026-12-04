@@ -7,7 +7,6 @@ import consulo.hub.backend.repository.RestPluginHistoryEntry;
 import consulo.hub.shared.auth.Roles;
 import consulo.hub.shared.auth.domain.UserAccount;
 import consulo.hub.shared.repository.PluginChannel;
-import consulo.hub.shared.repository.PluginNode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.HttpHeaders;
@@ -23,7 +22,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -132,11 +130,13 @@ public class PlatformDeployRestController {
     }
 
     @RequestMapping(value = "/api/repository/platform/deploy/session/close", method = RequestMethod.POST)
-    public List<PluginNode> close(@RequestParam("uuid") UUID uuid,
-                                  @AuthenticationPrincipal UserAccount userAccount) throws Exception {
+    public Map<String, Object> close(@RequestParam("uuid") UUID uuid,
+                                     @AuthenticationPrincipal UserAccount userAccount) throws Exception {
         checkRole(userAccount, Roles.ROLE_SUPERDEPLOYER);
 
-        return myPlatformDeployService.close(uuid);
+        myPlatformDeployService.close(uuid);
+
+        return state(uuid);
     }
 
     @RequestMapping(value = "/api/repository/platform/deploy/session/abort", method = RequestMethod.POST)

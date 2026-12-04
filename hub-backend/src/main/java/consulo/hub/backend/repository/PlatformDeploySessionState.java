@@ -8,5 +8,7 @@ public enum PlatformDeploySessionState {
     UPLOADING,
     SIGNING,
     SIGNED,
+    PUBLISHING,
+    PUBLISHED,
     FAILED
 }

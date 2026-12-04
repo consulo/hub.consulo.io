@@ -16,6 +16,7 @@ import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.util.FileSystemUtils;
 
 import java.io.ByteArrayInputStream;
@@ -23,12 +24,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * @author VISTALL
@@ -101,19 +102,25 @@ public class PlatformDeploySessionTest extends Assert {
 
         assertEquals(PlatformDeploySessionState.SIGNED, state(uuid).get("state"));
 
-        List<PluginNode> nodes = myService.close(uuid);
+        myService.close(uuid);
 
-        Set<String> ids = nodes.stream().map(it -> it.id).collect(Collectors.toSet());
-        assertEquals(Set.of("consulo.dist.linux64", "consulo.dist.mac64", "consulo.dist.mac64.dmg", "consulo.dist.macA64", "consulo.dist.macA64.dmg"), ids);
+        assertEquals(PlatformDeploySessionState.PUBLISHED, state(uuid).get("state"));
 
+        for (String id : List.of("consulo.dist.linux64", "consulo.dist.mac64", "consulo.dist.mac64.dmg", "consulo.dist.macA64", "consulo.dist.macA64.dmg")) {
+            assertNotNull(id, published(id));
+        }
+        assertNull(published("consulo.dist.mac64.raw"));
+        assertNull(published("consulo.dist.macA64.raw"));
+
+        assertEquals("consulo.dist.mac64.tar.gz", Files.readString(published("consulo.dist.mac64").targetPath));
+
+        try (var stream = Files.list(sessionsDir().resolve(uuid.toString()))) {
+            assertEquals(List.of("session.json"), stream.map(it -> it.getFileName().toString()).toList());
+        }
+
+        UUID next = myService.beginSession(null, null, BUILD + 1, PluginChannel.nightly);
+        assertNotNull(next);
         assertNull(myService.getStateInfo(uuid));
-        assertNull(myChannelsService.getRepositoryByChannel(PluginChannel.nightly).select(String.valueOf(BUILD), "consulo.dist.mac64.raw", null, true));
-
-        PluginNode mac64 = myChannelsService.getRepositoryByChannel(PluginChannel.nightly).select(String.valueOf(BUILD), "consulo.dist.mac64", null, true);
-        assertNotNull(mac64);
-        assertEquals("consulo.dist.mac64.tar.gz", Files.readString(mac64.targetPath));
-
-        assertFalse(Files.exists(sessionsDir().resolve(uuid.toString())));
     }
 
     @Test
@@ -127,7 +134,10 @@ public class PlatformDeploySessionTest extends Assert {
         assertEquals(PlatformDeploySessionState.SIGNED, state(uuid).get("state"));
         assertNull(myGithubReleaseService.lastRepositoryFileContent);
 
-        assertEquals(1, myService.close(uuid).size());
+        myService.close(uuid);
+
+        assertEquals(PlatformDeploySessionState.PUBLISHED, state(uuid).get("state"));
+        assertNotNull(published("consulo.dist.linux64"));
     }
 
     @Test
@@ -139,6 +149,18 @@ public class PlatformDeploySessionTest extends Assert {
         myService.abort(uuid);
 
         assertNotNull(myService.beginSession(null, null, BUILD + 1, PluginChannel.nightly));
+    }
+
+    @Test
+    public void testRepeatedBeginReturnsSameSession() throws Exception {
+        UUID uuid = myService.beginSession(null, null, BUILD, PluginChannel.nightly);
+
+        assertEquals(uuid, myService.beginSession(null, null, BUILD, PluginChannel.nightly));
+
+        upload(uuid, "consulo.dist.mac64.raw.tar.gz");
+        myService.finishUpload(uuid);
+
+        expectThrows(PlatformDeployService.SessionConflictException.class, () -> myService.beginSession(null, null, BUILD, PluginChannel.nightly));
     }
 
     @Test
@@ -197,7 +219,34 @@ public class PlatformDeploySessionTest extends Assert {
         signUpload(uuid, "consulo.dist.mac64.dmg.dmg");
 
         assertEquals(PlatformDeploySessionState.SIGNED, state(uuid).get("state"));
-        assertEquals(2, myService.close(uuid).size());
+
+        myService.close(uuid);
+        assertEquals(PlatformDeploySessionState.PUBLISHED, state(uuid).get("state"));
+    }
+
+    @Test
+    public void testPublishRunsInBackgroundAndResumesAfterRestart() throws Exception {
+        List<Runnable> tasks = new ArrayList<>();
+        myService = newService(tasks::add);
+
+        UUID uuid = myService.beginSession(null, null, BUILD, PluginChannel.nightly);
+        upload(uuid, "consulo.dist.linux64.tar.gz");
+        myService.finishUpload(uuid);
+
+        myService.close(uuid);
+
+        assertEquals(PlatformDeploySessionState.PUBLISHING, state(uuid).get("state"));
+        assertEquals(1, tasks.size());
+        assertNull(published("consulo.dist.linux64"));
+
+        expectThrows(PlatformDeployService.SessionConflictException.class, () -> myService.abort(uuid));
+        expectThrows(PlatformDeployService.SessionConflictException.class, () -> myService.fail(uuid, "x"));
+        expectThrows(PlatformDeployService.SessionConflictException.class, () -> myService.beginSession(null, null, BUILD + 1, PluginChannel.nightly));
+
+        myService = newService();
+
+        assertEquals(PlatformDeploySessionState.PUBLISHED, state(uuid).get("state"));
+        assertNotNull(published("consulo.dist.linux64"));
     }
 
     @Test
@@ -225,7 +274,15 @@ public class PlatformDeploySessionTest extends Assert {
     }
 
     private PlatformDeployService newService() throws IOException {
-        PlatformDeployService service = new PlatformDeployService(myObjectMapper, myPluginDeployService, myWorkDirectoryService, myGithubReleaseService, "consulo/distro-signer", 5);
+        return newService(Runnable::run);
+    }
+
+    private PluginNode published(String id) {
+        return myChannelsService.getRepositoryByChannel(PluginChannel.nightly).select(String.valueOf(BUILD), id, null, true);
+    }
+
+    private PlatformDeployService newService(TaskExecutor taskExecutor) throws IOException {
+        PlatformDeployService service = new PlatformDeployService(myObjectMapper, myPluginDeployService, myWorkDirectoryService, myGithubReleaseService, taskExecutor, "consulo/distro-signer", 5);
         service.loadSessions();
         return service;
     }
