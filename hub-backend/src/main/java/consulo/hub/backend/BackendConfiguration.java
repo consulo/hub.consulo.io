@@ -47,8 +47,8 @@ public class BackendConfiguration {
 
     @Bean
     public MultipartConfigElement multipartConfigElement() {
-        int _256mb = 256 * 1024 * 1024;
-        return new MultipartConfigElement(null, _256mb, _256mb, -1);
+        int _512mb = 512 * 1024 * 1024;
+        return new MultipartConfigElement(null, _512mb, _512mb, -1);
     }
 
     @Bean
