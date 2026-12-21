@@ -5,27 +5,28 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import consulo.util.lang.StringUtil;
-import consulo.util.lang.function.ThrowableSupplier;
+import consulo.util.lang.function.ThrowingSupplier;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.apache.commons.io.IOUtils;
-import org.springframework.lang.NonNull;
 
 import java.io.IOException;
 import java.io.InputStream;
 
 /**
  * @author VISTALL
- * @since 16/10/2021
+ * @since 2021-10-16
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties
 public class RestPluginHistoryEntry {
     @Nullable
-    public static RestPluginHistoryEntry[] processPluginHistory(@NonNull ObjectMapper objectMapper,
-                                                                @Nonnull ThrowableSupplier<InputStream, IOException> historyStreamSupplier) throws IOException {
+    public static RestPluginHistoryEntry[] processPluginHistory(
+        @Nonnull ObjectMapper objectMapper,
+        @Nonnull ThrowingSupplier<InputStream, IOException> historyStreamSupplier
+    ) throws IOException {
         RestPluginHistoryEntry[] historyEntries = null;
-        InputStream historyJsonStream = historyStreamSupplier.get();
+        InputStream historyJsonStream = historyStreamSupplier.getWithException();
         if (historyJsonStream == null) {
             return null;
         }

@@ -4,14 +4,14 @@ import consulo.hub.backend.repository.impl.store.BaseRepositoryNodeState;
 import consulo.hub.backend.util.AccessToken;
 import consulo.hub.shared.repository.PluginChannel;
 import consulo.hub.shared.repository.PluginNode;
-import consulo.util.lang.function.ThrowableConsumer;
+import consulo.util.lang.function.ThrowingConsumer;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
  * @author VISTALL
- * @since 18/05/2023
+ * @since 2023-05-18
  */
 public class NewRepositoryNodeState extends BaseRepositoryNodeState {
     private final NewInlineRepositoryStore myInlineRepositoryStore;
@@ -24,11 +24,11 @@ public class NewRepositoryNodeState extends BaseRepositoryNodeState {
     }
 
     @Override
-    public void push(PluginNode pluginNode, String ext, ThrowableConsumer<Path, Exception> writeConsumer) throws Exception {
+    public void push(PluginNode pluginNode, String ext, ThrowingConsumer<Path, Exception> writeConsumer) throws Exception {
         try (AccessToken ignored = writeLock()) {
             Path artifactPath = myInlineRepositoryStore.prepareArtifactPath(pluginNode.id, pluginNode.version, ext);
 
-            writeConsumer.consume(artifactPath);
+            writeConsumer.acceptWithException(artifactPath);
 
             prepareNode(pluginNode, artifactPath);
 

@@ -23,7 +23,7 @@ import consulo.hub.shared.repository.util.RepositoryUtil;
 import consulo.util.io.FileUtil;
 import consulo.util.io.UnsyncByteArrayInputStream;
 import consulo.util.lang.StringUtil;
-import consulo.util.lang.function.ThrowableSupplier;
+import consulo.util.lang.function.ThrowingSupplier;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.apache.commons.io.IOUtils;
@@ -40,10 +40,21 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.*;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
@@ -194,17 +205,17 @@ public class PluginDeployService {
         return pluginNode;
     }
 
-    public PluginNode deployPlugin(PluginChannel channel, ThrowableSupplier<InputStream, IOException> streamSupplier) throws Exception {
+    public PluginNode deployPlugin(PluginChannel channel, ThrowingSupplier<InputStream, IOException> streamSupplier) throws Exception {
         return deployPlugin(channel, () -> null, streamSupplier, null);
     }
 
     public PluginNode deployPlugin(PluginChannel channel,
-                                   ThrowableSupplier<InputStream, IOException> historyStreamSupplier,
-                                   ThrowableSupplier<InputStream, IOException> streamSupplier,
+                                   ThrowingSupplier<InputStream, IOException> historyStreamSupplier,
+                                   ThrowingSupplier<InputStream, IOException> streamSupplier,
                                    @Nullable RestPluginGithubInfo githubInfo) throws Exception {
         Path tempFile = myTempFileService.createTempFilePath("deploy", "zip");
 
-        try (InputStream inputStream = streamSupplier.get()) {
+        try (InputStream inputStream = streamSupplier.getWithException()) {
             try (OutputStream output = Files.newOutputStream(tempFile)) {
                 ByteStreams.copy(inputStream, output);
             }
