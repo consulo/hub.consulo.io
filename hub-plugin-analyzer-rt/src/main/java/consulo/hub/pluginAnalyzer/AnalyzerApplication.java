@@ -3,7 +3,6 @@ package consulo.hub.pluginAnalyzer;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
 import consulo.annotation.component.ComponentScope;
-import consulo.application.AccessToken;
 import consulo.application.Application;
 import consulo.application.event.ApplicationListener;
 import consulo.component.ComponentManager;
@@ -20,7 +19,7 @@ import consulo.ui.annotation.RequiredUIAccess;
 import consulo.ui.image.Image;
 import consulo.util.collection.MultiMap;
 import consulo.util.concurrent.coroutine.Continuation;
-import consulo.util.lang.function.ThrowableSupplier;
+import consulo.util.lang.function.ThrowingSupplier;
 import consulo.util.lang.ref.SimpleReference;
 import consulo.virtualFileSystem.VirtualFileManager;
 import consulo.virtualFileSystem.fileType.FileNameMatcherFactory;
@@ -36,7 +35,7 @@ import java.util.function.Supplier;
 
 /**
  * @author VISTALL
- * @since 06/05/2023
+ * @since 2023-05-06
  */
 public class AnalyzerApplication extends BaseComponentManager implements Application {
     private final ComponentBinding myComponentBinding;
@@ -93,38 +92,36 @@ public class AnalyzerApplication extends BaseComponentManager implements Applica
     }
 
     @Override
-    public <T, E extends Throwable> boolean tryRunReadAction(SimpleReference<T> simpleReference, ThrowableSupplier<T, E> throwableSupplier) throws E {
+    public <T, E extends Throwable> boolean tryRunReadAction(SimpleReference<T> simpleReference, ThrowingSupplier<T, E> throwableSupplier)
+        throws E {
         throw new UnsupportedOperationException();
     }
 
-    @RequiredUIAccess
     @Override
+    @RequiredUIAccess
     public void runWriteAction(@Nonnull Runnable action) {
         throw new UnsupportedOperationException();
     }
 
-    @RequiredUIAccess
     @Override
+    @RequiredUIAccess
     public <T> T runWriteAction(@Nonnull Supplier<T> computation) {
         throw new UnsupportedOperationException();
     }
 
+    @Override
     @RequiredReadAction
-    @Override
     public void assertReadAccessAllowed() {
-
     }
 
+    @Override
     @RequiredWriteAction
-    @Override
     public void assertWriteAccessAllowed() {
-
     }
 
-    @RequiredUIAccess
     @Override
+    @RequiredUIAccess
     public void assertIsDispatchThread() {
-
     }
 
     @Override
@@ -134,16 +131,14 @@ public class AnalyzerApplication extends BaseComponentManager implements Applica
 
     @Override
     public void addApplicationListener(@Nonnull ApplicationListener listener, @Nonnull Disposable parent) {
-
     }
 
     @Override
     public void removeApplicationListener(@Nonnull ApplicationListener listener) {
-
     }
 
-    @RequiredUIAccess
     @Override
+    @RequiredUIAccess
     public @Nullable Continuation<Void> saveAll() {
         return null;
     }
@@ -155,12 +150,10 @@ public class AnalyzerApplication extends BaseComponentManager implements Applica
 
     @Override
     public void saveSettings() {
-
     }
 
     @Override
     public void exit() {
-
     }
 
     @Override
@@ -233,8 +226,8 @@ public class AnalyzerApplication extends BaseComponentManager implements Applica
         return 0;
     }
 
-    @RequiredUIAccess
     @Override
+    @RequiredUIAccess
     public long getIdleTime() {
         return 0;
     }
@@ -283,9 +276,9 @@ public class AnalyzerApplication extends BaseComponentManager implements Applica
         throw new UnsupportedOperationException();
     }
 
-    @RequiredUIAccess
     @Override
-    public <T, E extends Throwable> T runWriteAction(@Nonnull ThrowableSupplier<T, E> computation) throws E {
+    @RequiredUIAccess
+    public <T, E extends Throwable> T runWriteAction(@Nonnull ThrowingSupplier<T, E> computation) throws E {
         throw new UnsupportedOperationException();
     }
 
@@ -295,7 +288,7 @@ public class AnalyzerApplication extends BaseComponentManager implements Applica
     }
 
     @Override
-    public <T, E extends Throwable> T runReadAction(@Nonnull ThrowableSupplier<T, E> computation) throws E {
-        return computation.get();
+    public <T, E extends Throwable> T runReadAction(@Nonnull ThrowingSupplier<T, E> computation) throws E {
+        return computation.getWithException();
     }
 }

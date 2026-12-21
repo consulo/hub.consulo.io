@@ -10,8 +10,8 @@ import consulo.hub.shared.repository.PluginNode;
 import consulo.hub.shared.repository.util.RepositoryUtil;
 import consulo.util.lang.Comparing;
 import consulo.util.lang.VersionComparatorUtil;
-import consulo.util.lang.function.ThrowableConsumer;
-import consulo.util.lang.function.ThrowableFunction;
+import consulo.util.lang.function.ThrowingConsumer;
+import consulo.util.lang.function.ThrowingFunction;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.apache.commons.codec.binary.Hex;
@@ -23,12 +23,20 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.NavigableMap;
+import java.util.NavigableSet;
+import java.util.Objects;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 
 /**
  * @author VISTALL
- * @since 18/05/2023
+ * @since 2023-05-18
  */
 public abstract class BaseRepositoryNodeState implements RepositoryNodeState {
     private static final Logger LOG = LoggerFactory.getLogger(BaseRepositoryNodeState.class);
@@ -217,9 +225,9 @@ public abstract class BaseRepositoryNodeState implements RepositoryNodeState {
         pluginNode.date = System.currentTimeMillis();
     }
 
-    public static String calculateChecksum(Path input, ThrowableFunction<InputStream, String, Exception> digFunc) {
+    public static String calculateChecksum(Path input, ThrowingFunction<InputStream, String, Exception> digFunc) {
         try (InputStream in = Files.newInputStream(input)) {
-            return digFunc.apply(in).toUpperCase(Locale.ROOT);
+            return digFunc.applyWithException(in).toUpperCase(Locale.ROOT);
         }
         catch (Exception e) {
             LOG.error("Can't calculate checksum " + input, e);
@@ -227,7 +235,7 @@ public abstract class BaseRepositoryNodeState implements RepositoryNodeState {
         }
     }
 
-    public abstract void push(PluginNode pluginNode, String ext, ThrowableConsumer<Path, Exception> writeConsumer) throws Exception;
+    public abstract void push(PluginNode pluginNode, String ext, ThrowingConsumer<Path, Exception> writeConsumer) throws Exception;
 
     protected abstract void removeRepositoryArtifact(PluginNode target);
 

@@ -13,53 +13,45 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /**
  * @author VISTALL
- * @since 09-May-17
+ * @since 2017-05-09
  */
 @Deprecated
-public class OldPluginsSetWithLock extends OldPluginsState
-{
-	private static class LockWrapper extends AccessToken
-	{
-		private final Lock myLock;
+public class OldPluginsSetWithLock extends OldPluginsState {
+    private static class LockWrapper extends AccessToken {
+        private final Lock myLock;
 
-		private LockWrapper(Lock lock)
-		{
-			myLock = lock;
-			myLock.lock();
-		}
+        private LockWrapper(Lock lock) {
+            myLock = lock;
+            myLock.lock();
+        }
 
-		@Override
-		public void finish()
-		{
-			myLock.unlock();
-		}
-	}
+        @Override
+        public void finish() {
+            myLock.unlock();
+        }
+    }
 
-	private final ReentrantReadWriteLock myLock = new ReentrantReadWriteLock();
+    private final ReentrantReadWriteLock myLock = new ReentrantReadWriteLock();
 
-	public OldPluginsSetWithLock(File rootDir, String pluginId)
-	{
-		super(rootDir, pluginId);
+    public OldPluginsSetWithLock(File rootDir, String pluginId) {
+        super(rootDir, pluginId);
 
-		FileUtil.createParentDirs(myPluginDirectory);
-	}
+        FileUtil.createParentDirs(myPluginDirectory);
+    }
 
-	@Nonnull
-	@Override
-	public NavigableMap<String, NavigableSet<PluginNode>> getPluginsByPlatformVersion()
-	{
-		throw new UnsupportedOperationException("Plugins state with locks, does not support this method. Use copy() method before");
-	}
+    @Nonnull
+    @Override
+    public NavigableMap<String, NavigableSet<PluginNode>> getPluginsByPlatformVersion() {
+        throw new UnsupportedOperationException("Plugins state with locks, does not support this method. Use copy() method before");
+    }
 
-	@Override
-	protected AccessToken readLock()
-	{
-		return new LockWrapper(myLock.readLock());
-	}
+    @Override
+    protected AccessToken readLock() {
+        return new LockWrapper(myLock.readLock());
+    }
 
-	@Override
-	protected AccessToken writeLock()
-	{
-		return new LockWrapper(myLock.writeLock());
-	}
+    @Override
+    protected AccessToken writeLock() {
+        return new LockWrapper(myLock.writeLock());
+    }
 }
